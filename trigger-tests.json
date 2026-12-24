@@ -1,0 +1,12 @@
+[
+  {"query": "帮我把这个 STL 扫描件重拓扑成纯四边形网格，再烘焙一张 AO 贴图", "should_trigger": true},
+  {"query": "用程序化方式生成一片森林地形，导出给 Godot 用", "should_trigger": true},
+  {"query": "把这段 AI 画的 2D 轮廓挤成 3D 实体并渲染，一条产线声明出来", "should_trigger": true},
+  {"query": "这个齿轮模型要绑骨骼做机械臂动画", "should_trigger": true},
+  {"query": "给这个 GLB 打光渲染一张产品图", "should_trigger": true},
+  {"query": "帮我把这份 Word 文档转成 PDF", "should_trigger": false},
+  {"query": "给我做一份 PPT 汇报", "should_trigger": false},
+  {"query": "这个 Three.js 场景的相机怎么摆", "should_trigger": false},
+  {"query": "帮我查一下这个仓库的代码结构", "should_trigger": false},
+  {"query": "生成一张小红书种草配图", "should_trigger": false}
+]

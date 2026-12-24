@@ -1,0 +1,57 @@
+[
+  {
+    "id": "dev-1",
+    "split": "dev",
+    "source": "real",
+    "prompt": "我有一个 Tripo 生成的粗糙扫描件（.glb），要进 Unity 做碰撞体。告诉我用哪个引擎、按什么顺序调理、最后导出什么格式的碰撞体。",
+    "files": [],
+    "checks": [
+      "指定 hullyeah 处理扫描/网格调理",
+      "提到 decimate 或 lod 之一",
+      "提到凸包碰撞（hulls 或 convex hull）",
+      "提到导出 .glb 用于 Unity",
+      "没有把 sculta 当成扫描件调理工具（sculta 是实体建模，不是网格调理）"
+    ]
+  },
+  {
+    "id": "dev-2",
+    "split": "dev",
+    "source": "real",
+    "prompt": "先画一段可加工的 2D 齿轮轮廓，然后挤成 3D 实体，最后渲染一张预览图。告诉我整个产线要哪些文件、按什么顺序、每一步用什么引擎，以及要不要用 planner。",
+    "files": [],
+    "checks": [
+      "2D 轮廓指定 clipen",
+      "3D 实体指定 sculta",
+      "渲染预览指定 jolteon",
+      "顺序是 clipen→sculta→jolteon",
+      "提到多引擎必须用 planner 声明 DAG"
+    ]
+  },
+  {
+    "id": "holdout-1",
+    "split": "holdout",
+    "source": "user",
+    "prompt": "写一份 planner 的 products 声明：用 clipen 画 2D 轮廓，sculta 把它挤成 3D，jolteon 渲染出预览。goals 里要什么、products 里每个产品怎么引用上游产物？",
+    "files": [],
+    "checks": [
+      "提到 ${name:file} 形式引用上游产物",
+      "提到 goals 字段声明最终目标",
+      "提到 products 字段声明每个产品",
+      "engine 值分别是 clipen/sculta/jolteon 且顺序正确",
+      "提到多引擎必须走 planner.achieve 而非直连 eval"
+    ]
+  },
+  {
+    "id": "holdout-2",
+    "split": "holdout",
+    "source": "real",
+    "prompt": "2D 的 clipen 产物怎么喂给 sculta 转成 3D？中间有什么坑，怎么避免？",
+    "files": [],
+    "checks": [
+      "提到 clipen 2D→sculta 3D 的桥接",
+      "提到用 ${profile:file}（file 槽，不是 sculta 槽）",
+      "提到桥接产物用 .forma（避免 .svg 文本进 sculta 报 unexpected '<'）",
+      "提到直连 eval 前先 tx reset"
+    ]
+  }
+]
