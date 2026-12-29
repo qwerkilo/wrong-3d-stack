@@ -29,7 +29,8 @@ wrong-nebula 3D 栈 MCP 的 **分工与 SOP** 技能（Agent Skill）。
 | 扫描 / GenAI 网格 / 减面 / UV / 凸包 | `hullyeah` |
 | 骨架 / 动作 / 机械机构 | `bonedry` |
 | 地形 / 树 / 植被 / 环境 | `rootcause` |
-| 最终光照 / 渲染 / 预览图 | `jolteon` |
+| 最终光照 / 渲染 / 预览图（离线出图） | `jolteon`（原生 GPU：Vulkan/Metal） |
+| 浏览器 WebGPU 实时大场景 / 超大规模三角流式展示 | `webgpu-virtual-mesh`（外部集成，默认优先） |
 | 多引擎产线 / 产物缓存 | `planner` |
 
 ## 核心 SOP
@@ -39,7 +40,8 @@ wrong-nebula 3D 栈 MCP 的 **分工与 SOP** 技能（Agent Skill）。
 - 完整产线：`clipen` → `sculta` → `hullyeah` → `bonedry` → `rootcause` → `jolteon`。
 - 开工前用 `opencode mcp list` 确认所需引擎 MCP 为 connected。
 - 直连 `*_eval` 前先 `*_tx reset`，避免上个会话残留状态污染。
-- `clipen` 喂 `sculta`：引用槽名是 `file`（`"script": "${profile:file}"`），桥接产物用 `.forma`，避免 `.svg` 文本进 `sculta` 报 `unexpected '<'`；closed shape 必须带 `fill(...)` 才能导出 `.sculta`。
+- `clipen` 喂 `sculta`：优先给 Clipen 的 `output` 声明命名槽 `{"sculta":"profile.sculta"}`，Sculta 用 `"code": "${profile:sculta}"` 直接接收；单字符串 output 时默认槽只有 `file`，用 `${profile:file}`。绝不 `load()` 脚本，`.svg` 不能直接喂 Sculta；闭合轮廓带 `fill(...)` 并回读确认。
+- **WebGPU 优先**：浏览器实时/可交互大场景默认走 `webgpu-virtual-mesh`（高密度带 UV 网格 → `.vmesh2` → `vgm-builder` → 静态 Range 托管）；离线出图仍走 Jolteon 原生 GPU。详见 `references/webgpu-virtual-mesh.md`。
 
 ## 仓库内容
 
@@ -47,6 +49,7 @@ wrong-nebula 3D 栈 MCP 的 **分工与 SOP** 技能（Agent Skill）。
 SKILL.md                     技能主文件（Agent Skill 入口）
 README.md                    本文件
 references/best-practices.md 各引擎操作顺序、参数约定、坑位细节
+references/webgpu-virtual-mesh.md WebGPU 交互式交付集成指南
 test-prompts.json            技能问答测试用例（dev / holdout）
 trigger-tests.json           触发/不触发测试集
 ```
