@@ -15,11 +15,11 @@ wrong-nebula 的 6 个纯 Rust 无头引擎 MCP（`clipen`/`sculta`/`hullyeah`/`
 
 | 引擎 | 职责（权威定义见各引擎官方 README） | 输出 |
 |---|---|---|
-| `sculta` | 3D B-rep 实体建模（watertight CAD）；clipen 缺时可直出 2D SVG | `.glb` `.step` `.3mf` `.stl` `.obj` `.svg` |
-| `hullyeah` | 网格调理：纯 quad 重拓扑、UV/PBR 烘焙、减面、LOD、凸包碰撞 | 调理网格 + 碰撞凸包 |
+| `sculta` | 3D B-rep 实体建模（watertight CAD）；clipen 缺时可直出 2D SVG；`map_surface`/`extrude2d(plane=)`/逐角 `fillet2d`；`--profile visual` 道具 lint | `.glb` `.step` `.3mf` `.stl` `.obj` `.svg` |
+| `hullyeah` | 网格调理：`quadrify(retopo=true, all_quads=true)` 纯 quad 重拓扑、`uv_pack`、`bake_maps` AO/ORM、减面/LOD、`decompose` UCX 凸包 | 调理网格 + 碰撞凸包 |
 | `bonedry` | 绑定、运动学、程序化动画、RL | 骨架/clip `.glb` `.mjcf` `.urdf` `.usda` |
 | `rootcause` | 程序化地形、植被、自然世界 | 环境场景 `.glb` |
-| `jolteon` | 光照 + 渲染出图（`realtime`/`fast`/`pt`） | 渲染 PNG / EXR |
+| `jolteon` | 光照 + 渲染出图（`realtime`/`fast`/`pt`）；`denoise="oidn3"`/`"oidn3_temporal"` 需运行时权重 | 渲染 PNG / EXR |
 | `clipen` | 2D 矢量 CAD（NURBS + Illustrator 栈），喂 sculta | `.svg` `.ai` `.pdf` `.dxf` `.sculta`/`.forma` |
 
 ## 决策：任务 → 引擎
@@ -79,6 +79,13 @@ planner 只暴露一个工具 `achieve`：
   - `catalog` 卡片是参考；槽名以你声明/返回的 output 键为准；旧版 planner 若不支持命名槽则退回单字符串 + `:file`
   - SVG 不能直接喂 Sculta（报 `unexpected '<'`）；必须走 `.sculta`/`.forma` 导出脚本
 
+## 版本要点（2026-12 官方最新）
+
+- **Sculta v0.6.0**：MIT 许可；同脚本输出可重复；修复 GLB 极薄三角形丢面；**UV 布局相对 v0.5.1 有变**（贴图/烘焙需重做）。v0.5.1 新增 `map_surface(...)` 曲面贴合细节、`extrude2d(..., plane="xz"|"yz")`、逐角 `fillet2d([(x,y,r),...])`、`LintProfile::Visual`（`--profile visual`）；npm 用 `sculta-3d`（旧 `forma` 已并入）。
+- **Hullyeah**：纯 quad 重拓扑用 `quadrify(retopo=true, all_quads=true)` + `assert(quad_ratio == 1.0)`；烘焙 `bake_maps(...)` 产 Normal/AO/ORM；碰撞 `decompose(...)` 产 `UCX_*`；MCP 二进制 `hullyeah-mcp` 或 `hullyeah-3d-mcp`。
+- **Jolteon**：`denoise="oidn3"`（空间）/`"oidn3_temporal"`（时序+超分）；权重运行时加载，路径经 `JOLTEON_OIDN3_WEIGHTS*`/`--oidn3-weights` 提供，缺权重时退回 `fast` 或无降噪。
+- **Planner v0.2.2**：槽命名规则、`STACK_REPOS`/PATH 自动发现、`kind`/`requires` 备选生产者、`revision`+`receipt:"changed"` 增量修订；rules.yaml 当前 schema v1.3.2。
+
 ## 验证
 
 - 引擎就位：`opencode mcp list` 确认用到的几个 server 为 connected
@@ -88,4 +95,4 @@ planner 只暴露一个工具 `achieve`：
 - **成品回读核验**：用对应引擎 inspect / 回读。GLB 硬边会拆分顶点，直接 audit 可能显示 `WT=open`；先 `weld(eps=1e-5) | audit()` 应得 `WT=ok` 且单连通、F 数与导出记录一致，才对尺寸/中心下结论
 - **缺 OIDN3 权重**：Jolteon `denoise="oidn3"` / `"oidn3_temporal"` 需运行时权重（`JOLTEON_OIDN3_WEIGHTS*` 或 `--oidn3-weights`）；权重不在时退回 `fast` 或无降噪，别把 pt 噪声门禁失败当模型错误
 
-各引擎操作顺序、参数约定、坑位细节见 `references/best-practices.md`（细节只下沉一层，正文不回灌）。
+各引擎操作顺序、参数约定、坑位细节见 `references/best-practices.md`（文件约 27 KB，读取被截断时分段读；细节只下沉一层，正文不回灌）。

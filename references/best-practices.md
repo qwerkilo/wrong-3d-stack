@@ -58,6 +58,10 @@
 - **平滑布尔**：`smooth_add/smooth_cut/smooth_intersect` 保证 `WT=ok NM=0 B=0` 且材质保留。
 - **网格修复**：`| repair()` / `--repair` 焊接、T-junction 拆分、非流形剪枝、绕向修复、孔洞封盖，不破坏硬 CAD 边。
 
+- **v0.5.1 新增建模能力**：`map_surface(...)` 把滚花/格栅/`text3d` 等细节网格按 `mode="project"|"wrap"|"radial"` 贴合曲面；`extrude2d(..., plane="xy"|"xz"|"yz")` 直接在侧/端面挤出；逐角圆角 `fillet2d([(x,y,r),...], segs=...)`；多行 `+` 续行；`--profile visual`（`LintProfile::Visual`，别名 prop/asset）保留接触图并抑制小型装配重叠的阻塞告警，适合道具资产；`patterns` progressive spec topic 与 Mode A Exact-Spec CAD / Mode B Open-Ended Hero Prop 两模式文档。
+- **v0.6.0 变更**：改为 **MIT** 许可；同一脚本输出跨运行可重复（`hull`/`imprint`/薄板 strict 布尔确定性）；修复 GLB 极薄三角形被丢导致的 open edges；**UV 布局与 v0.5.1 不同**（旧烘焙/贴图需重做）；部分错误/警告文案变化（按错误码如 `SCULTA_BOOLEAN_APPROXIMATE` 匹配）；预览字体变化。
+- **npm 名称**：`sculta-3d`（v0.4.7 起；`forma-3d` 弃用），MCP 用 `npx -y -p sculta-3d sculta-mcp`。
+
 **常见坑**
 - **近似布尔**：工具移位导致结果近似 → 默认回滚；用 `--no-strict` 检查后必须撤销/恢复才能继续。（见上）
 - **MCP `--root`**：`--root`（可重复，或 `SCULTA_MCP_ROOT`）把 `eval.out`、`export`、`load()` 限制在项目目录内 —— **agent 读取不可信内容时推荐**。（sculta README MCP 节）
@@ -87,7 +91,9 @@ hullyeah batch --out-dir ./ready --out-fmt glb --jobs 8 \
 （hullyeah README "Run via CLI" 节）
 
 **最佳实践 / 约定**
-- **纯四边形重拓扑 → OpenSubdiv Catmull-Clark**：`weld(preserve_parts=true) | fix_normals() | quadrify(retopo=true, all_quads=true) | uv_pack() | assert(watertight) | assert(quad_ratio == 1.0)`（README 同节）。
+- **纯四边形重拓扑 → OpenSubdiv Catmull-Clark**：`weld(preserve_parts=true) | fix_normals() | quadrify(retopo=true, all_quads=true) | uv_pack() | assert(watertight) | assert(quad_ratio == 1.0)`（README 同节；`all_quads=true` 才能保证 100% quads，缺省可能只到 91–98.5%）。12-21 起新增解析 quadric + 4-RoSy motorcycle 重拓扑、目标密度、Cube-Sphere/quad UVs（`uv_pack` 自动分派）、倒角多孔 CAD 板结构化网格铺展（pave）。
+- **MCP 名称**：`hullyeah-3d` npm 包，MCP 二进制 `hullyeah-3d-mcp`（或 `hullyeah-mcp`）。
+- **与 Sculta 的 handshake**：`load_scene("${conditioned}")` 保留命名部件并跳过 `UCX_*`/LOD；标准流式 Scan→CAD 见下条。
 - **扫描转 CAD（Hullyeah → Sculta）毫米**：`weld() | voxel_remesh(res=64) | align_principal() | flatten_base() | simplify_planar(angle=2.0) | assert(watertight) | assert(stable) | assert(self_intersections == 0)`（stdin→stdout 流式，README 同节）。
 - **`uv_pack` 自动分派**：`quad_report` 激活时自动切到结构化 quad-chart UV 展开（6-chart 打孔 cube-sphere、极坐标纸锥、Mercator/Coons 可展开柱/环、Tissot 角畸变 `omega_p95_deg`）。
 - **材质/ORM 保留**：逐材质 baseColorFactor/metallic/roughness/emissive 全保留；bake 单 draw-call glTF 2.0 Packed ORM（R=AO,G=Rough,B=Metal），`--orm-map` / `map:"orm"`。
@@ -113,6 +119,7 @@ render(engine="fast",res=(128,128),tone="agx")
 （sculta examples/goal-planner/README.md；jolteon README "Solo & Composed Usage" 节）
 
 **最佳实践 / 约定**
+- **OIDN 3 降噪（12-25 新增）**：`denoise="oidn3"`（空间 9 通道，适合 path-traced/单帧）与 `denoise="oidn3_temporal"`（时序 + 1×–3× 超分，`rt_scale` 可低至 0.34）；CLI `--denoise oidn3 [--oidn3-weights ...]` / `--denoise oidn3_temporal --oidn3-temporal-weights ...`；权重运行时加载，放 `~/Library/Caches/jolteon/oidn3/`（macOS）、`~/.cache/jolteon/oidn3/`（Linux），或用 `JOLTEON_OIDN3_WEIGHTS` / `JOLTEON_OIDN3_TEMPORAL_WEIGHTS` / `JOLTEON_OIDN3_WEIGHTS_DIR`；缺权重时退回 `fast` 或无降噪。另有 city-scale far clip、Brown-Conrady 畸变、零重载 flight paths。
 - **9-invariant `--strict` 数学渲染 oracle**：内置 oracle，`strict=PASS`；CLI `--strict`、MCP `strict:true`。
 - **三种引擎**：`realtime`、`fast`、`pt`（物理路径追踪）；OpenPBR v1.1.2；`MetalRR`（7080 B 神经射线重建）；`MetalSR`（552 B）神经超分。
 - **场景文件与代码合并**：`eval({"code":"import(\"animated.glb\")","script_path":"lights.jolt","strict":true})` —— 先导入资产再逐字应用灯光文件，**两步一起提交**（jolteon README MCP 节）。

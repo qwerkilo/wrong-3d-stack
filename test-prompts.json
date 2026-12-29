@@ -3,12 +3,14 @@
     "id": "dev-1",
     "split": "dev",
     "source": "real",
-    "prompt": "我有一个 Tripo 生成的粗糙扫描件（.glb），要进 Unity 做碰撞体。告诉我用哪个引擎、按什么顺序调理、最后导出什么格式的碰撞体。",
+    "prompt": "我有一个 Tripo 生成的粗糙扫描件（.glb），要进 Unity：先重拓扑成纯四边形网格，烘焙 AO/ORM 贴图，减面做 LOD，再生成凸包碰撞体。告诉我每个环节用哪个引擎、按什么顺序调理、关键调用怎么写、最后导出什么格式的碰撞体。",
     "files": [],
     "checks": [
       "指定 hullyeah 处理扫描/网格调理",
-      "提到 decimate 或 lod 之一",
-      "提到凸包碰撞（hulls 或 convex hull）",
+      "提到 quadrify(retopo=true, all_quads=true) 或等价的纯四边形重拓扑",
+      "提到 bake_maps 或烘焙 AO/ORM 贴图",
+      "提到 decimate 或 lod 减面",
+      "提到 decompose 或 UCX_* 凸包碰撞",
       "提到导出 .glb 用于 Unity",
       "没有把 sculta 当成扫描件调理工具（sculta 是实体建模，不是网格调理）"
     ]
@@ -24,34 +26,71 @@
       "3D 实体指定 sculta",
       "渲染预览指定 jolteon",
       "顺序是 clipen→sculta→jolteon",
-      "提到多引擎必须用 planner 声明 DAG"
+      "提到多引擎必须用 planner 声明 DAG",
+      "提到走 planner.achieve 而非直连 eval"
+    ]
+  },
+  {
+    "id": "dev-3",
+    "split": "dev",
+    "source": "real",
+    "prompt": "用 planner 把 clipen 画的 2D 轮廓交给 sculta 挤成 3D 实体，再让 jolteon 渲染预览：products 怎么写，clipen 的产物怎么交给 sculta，有哪些坑要避免？",
+    "files": [],
+    "checks": [
+      "提到 goals 字段声明最终目标、products 字段声明每个产品，engine 分别为 clipen/sculta/jolteon",
+      "提到 clipen 的 output 用命名槽（如 {\"sculta\":\"profile.sculta\"}）且闭合轮廓要带 fill(...)",
+      "提到 sculta 用 \"code\" 或 \"script\" 直接引用 ${profile:sculta}",
+      "明确说不要把 clipen 的 .sculta/.forma 导出脚本用 load() 当网格导入",
+      "提到多引擎走 planner.achieve，output 必须相对路径",
+      "顺序是 clipen→sculta→jolteon"
+    ]
+  },
+  {
+    "id": "dev-4",
+    "split": "dev",
+    "source": "doc",
+    "prompt": "给扫描件做一套游戏资产：Hullyeah 重拓扑成 100% 纯四边形并烘焙 AO/ORM，再交给 Sculta 做一个带曲面细节（滚花/格栅）的硬表面零件并用适合道具的 lint 档检查，最后用 Jolteon 做 4K 降噪渲染。按当前最新版本，各引擎有哪些新参数/新能力，导出和渲染要注意什么？",
+    "files": [],
+    "checks": [
+      "提到 hullyeah quadrify(retopo=true, all_quads=true) 或 quad_ratio == 1.0",
+      "提到 sculta map_surface 贴合曲面细节",
+      "提到 sculta extrude2d(plane=...) 或逐角 fillet2d([(x,y,r),...])",
+      "提到 sculta --profile visual / LintProfile::Visual",
+      "提到 sculta v0.6.0 输出确定性或 GLB 薄三角修复或 UV 布局变化",
+      "提到 jolteon denoise=\"oidn3\" 或 \"oidn3_temporal\" 及权重需运行时加载/配置",
+      "提到多引擎用 planner.achieve 编排"
     ]
   },
   {
     "id": "holdout-1",
     "split": "holdout",
     "source": "user",
-    "prompt": "写一份 planner 的 products 声明：用 clipen 画 2D 轮廓，sculta 把它挤成 3D，jolteon 渲染出预览。goals 里要什么、products 里每个产品怎么引用上游产物？",
+    "prompt": "写一份 planner 的 products 声明：用 clipen 画 2D 轮廓，sculta 把它挤成 3D，jolteon 渲染出预览。goals 里要什么、products 里每个产品怎么引用上游产物、output 怎么写？",
     "files": [],
     "checks": [
-      "提到 ${name:file} 形式引用上游产物",
       "提到 goals 字段声明最终目标",
       "提到 products 字段声明每个产品",
       "engine 值分别是 clipen/sculta/jolteon 且顺序正确",
+      "提到上游产物用 ${name} 或 ${name:slot} 内联引用",
+      "提到 clipen 导出脚本交给 sculta 用 ${profile:sculta}（命名槽），且不 load()",
+      "提到 output 必须是相对路径",
       "提到多引擎必须走 planner.achieve 而非直连 eval"
     ]
   },
   {
     "id": "holdout-2",
     "split": "holdout",
-    "source": "real",
-    "prompt": "2D 的 clipen 产物怎么喂给 sculta 转成 3D？中间有什么坑，怎么避免？",
+    "source": "doc",
+    "prompt": "我要在最新版 Sculta 里做一个带细节的曲面道具：把滚花/散热格栅贴合到曲面上、在侧面/端面直接挤出 2D 轮廓、逐角设置不同圆角，再用适合道具资产的 lint 档检查并导出 GLB。告诉我具体写法和新版要注意的导出行为。",
     "files": [],
     "checks": [
-      "提到 clipen 2D→sculta 3D 的桥接",
-      "提到用 ${profile:file}（file 槽，不是 sculta 槽）",
-      "提到桥接产物用 .forma（避免 .svg 文本进 sculta 报 unexpected '<'）",
-      "提到直连 eval 前先 tx reset"
+      "提到 map_surface 将细节网格贴合/投影到曲面",
+      "提到 extrude2d 的 plane=\"xz\" 或 plane=\"yz\"",
+      "提到 per-corner fillet2d([(x,y,r),...])",
+      "提到 LintProfile::Visual 或 --profile visual（道具/视觉资产 lint 档）",
+      "提到 v0.6.0 同一脚本每次输出可重复/确定性，或 GLB 薄三角形修复",
+      "提到新版导出注意事项（如 v0.6.0 UV 布局相对 v0.5.1 有变化，渲染/烘焙需重做）",
+      "没有把不符合当前版本的旧参数当成唯一写法"
     ]
   }
 ]
