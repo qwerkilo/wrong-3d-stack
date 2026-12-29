@@ -105,7 +105,6 @@ addEventListener('resize', () => {
 - 导入说明符必须用 `'three/webgpu'`（不是 `'three'`）；先 `await renderer.init()` 再判断后端（`renderer.backend.isWebGPUBackend`）。
 - TSL 节点材质/`MeshStandardNodeMaterial` 可替换 `material`；`compute shader` 用于 GPU 计算。
 - 拾取用 `Raycaster`；共享材质必须按部件 `clone()` 后再改，否则一处改动影响全部部件。
-- **实时改材质 × Hullyeah 烘焙贴图**：Hullyeah `bake_maps()` 的 ORM 是 AO=R、Roughness=G、Metalness=B，PBR 材质里 `roughness` / `metalness` 标量是贴图乘子（0–1），实时调参只改这些标量或 `color`，**不要删 `roughnessMap`/`metalnessMap`**（删了就丢烘焙细节，金属/粗糙变成全表面常量）。`GLTFLoader` 已给 glTF 贴图设好色彩空间；手动换贴图时 baseColor 设 `texture.colorSpace = THREE.SRGBColorSpace`，ORM/normal 保持线性不动。`material.needsUpdate = true` 仅在增删 map/改 shader 定义时需要，改标量不用逐一触发。
 - 离线渲染仍是 Jolteon：Three.js 是交互浏览器渲染器，不做无头 EXR/降噪/严格 oracle。
 
 ## 路线 B：webgpu-virtual-mesh（超大规模静态场景）
