@@ -37,21 +37,74 @@ wrong 六引擎是离线/CPU 无头工具，没有 WebGPU 后端。产物的 Web
 ```js
 import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
+const host = document.getElementById('viewer');
 const renderer = new THREE.WebGPURenderer({ antialias: true });
-renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setAnimationLoop(animate);
-document.body.appendChild(renderer.domElement);   // WebGPU 不可用时自动回退 WebGL 2
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(host.clientWidth, host.clientHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+host.appendChild(renderer.domElement);
+await renderer.init();   // 异步确定后端；WebGPU 不可用时自动回退 WebGL 2
+const usingWebGPU = renderer.backend.isWebGPUBackend === true;
 
-new GLTFLoader().load('/models/part.glb', (gltf) => {
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(35, host.clientWidth / host.clientHeight, 0.01, 100);
+camera.position.set(1.6, 1.2, 2.4);
+const controls = new OrbitControls(camera, renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x222233, 1.2));
+const key = new THREE.DirectionalLight(0xffffff, 2.5);
+key.position.set(3, 5, 2);
+scene.add(key);
+
+const pickables = [];
+let mixer = null;
+new GLTFLoader().load('/models/product.glb', (gltf) => {
+  gltf.scene.traverse((o) => {
+    if (!o.isMesh) return;
+    if (/^UCX_/.test(o.name) || /_LOD[12]$/.test(o.name)) { o.visible = false; return; }   // 跳过碰撞/低模
+    if (o.isSkinnedMesh) o.frustumCulled = false;
+    o.material = Array.isArray(o.material) ? o.material.map((m) => m.clone()) : o.material.clone(); // 逐部件改材质
+    pickables.push(o);
+  });
   scene.add(gltf.scene);
-  const mixer = new THREE.AnimationMixer(gltf.scene);
+  mixer = new THREE.AnimationMixer(gltf.scene);
   if (gltf.animations.length) mixer.clipAction(gltf.animations[0]).play();
+  controls.target.set(0, 0.5, 0);
+});
+
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+let selected = null;
+renderer.domElement.addEventListener('pointerdown', (e) => {
+  const r = renderer.domElement.getBoundingClientRect();
+  pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  raycaster.setFromCamera(pointer, camera);
+  selected = raycaster.intersectObjects(pickables, false)[0]?.object ?? null;
+  // selected.material.color.set('#ff8800') / selected.material.metalness = 1 实时改材质
+});
+function setMaterial(partName, patch) {   // 示例：改指定部件材质参数
+  const m = pickables.find((o) => o.name === partName)?.material;
+  if (m) Object.assign(m, patch);
+}
+let last = performance.now();
+renderer.setAnimationLoop(() => {
+  const now = performance.now();
+  mixer?.update((now - last) / 1000);
+  last = now;
+  controls.update();
+  renderer.render(scene, camera);
+});
+addEventListener('resize', () => {
+  camera.aspect = host.clientWidth / host.clientHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(host.clientWidth, host.clientHeight);
 });
 ```
 
-- 导入说明符必须用 `'three/webgpu'`（不是 `'three'`）。
-- 29 字符要点：TSL 节点材质、compute shader；`WebGPURenderer` 自动 WebGL 2 回退，不需要手写降级。
+- 导入说明符必须用 `'three/webgpu'`（不是 `'three'`）；先 `await renderer.init()` 再判断后端（`renderer.backend.isWebGPUBackend`）。
+- TSL 节点材质/`MeshStandardNodeMaterial` 可替换 `material`；`compute shader` 用于 GPU 计算。
+- 拾取用 `Raycaster`；共享材质必须按部件 `clone()` 后再改，否则一处改动影响全部部件。
 - 离线渲染仍是 Jolteon：Three.js 是交互浏览器渲染器，不做无头 EXR/降噪/严格 oracle。
 
 ## 路线 B：webgpu-virtual-mesh（超大规模静态场景）

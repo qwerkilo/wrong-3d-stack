@@ -89,7 +89,7 @@ planner 只暴露一个工具 `achieve`：
 - 运行时编辑：浏览器内跑 Sculta/Hullyeah WASM（CPU），Sculta WASM `exportIndexedTriangles` 输出索引三角缓冲 → `BufferGeometry` → `WebGPURenderer`。
 - 仅当**百万–亿级静态场景**（不要动画/编辑）时改用 `webgpu-virtual-mesh`：高密度带 UV 网格 → `.vmesh2`（VMS2）→ `vgm-builder` → `pack:static` → 静态 HTTP Range 206 托管 → `VirtualMeshRenderer`；`--input x.obj` 会丢 UV/法线（带贴图必须 `.vmesh2`），不要提前减面（micro-LOD DAG 由它从高模构建），仅静态 TRS 实例 + WGSL `shaderHooks`，无动画/动态 CSG。
 - planner 不认识渲染端：上游可用 `planner.achieve`，`.vmesh2` 转换/编译/打包在 planner 外执行。
-- 完整格式、脚本与场景定义见 `references/webgpu-interactive.md`。
+- 完整格式、脚本与场景定义见 `references/webgpu-interactive.md`（含可运行的 Three.js 交互模板：`await renderer.init()`、Raycaster 拾取、逐部件材质 clone/改参、resize、AnimationMixer 与 UCX_/LOD 过滤）。
 
 ## 版本要点（2026-12 官方最新）
 

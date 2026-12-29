@@ -92,5 +92,78 @@
       "提到新版导出注意事项（如 v0.6.0 UV 布局相对 v0.5.1 有变化，渲染/烘焙需重做）",
       "没有把不符合当前版本的旧参数当成唯一写法"
     ]
+  },
+  {
+    "id": "dev-5",
+    "split": "dev",
+    "source": "user",
+    "prompt": "我要把 Hullyeah 调理并烘焙好贴图的带动画 .glb（Bonedry 绑定）放进公司 three.js 网页里做产品展示，要求用 WebGPU 渲染、能点选部件和实时改材质参数。用哪条路线？给出关键导入/初始化代码，并说明浏览器不支持 WebGPU 时怎么办、哪些环节仍不能用 WebGPU 跑。",
+    "files": [],
+    "checks": [
+      "默认走 Three.js WebGPURenderer，导入说明符是 three/webgpu",
+      "用 GLTFLoader 加载 .glb，用 AnimationMixer 播放动画",
+      "提到 WebGPURenderer 自动回退 WebGL 2",
+      "没有让带动画资产走 webgpu-virtual-mesh（它不支持骨骼/蒙皮动画）",
+      "说明离线出图/烘焙仍走 wrong 引擎 CPU 或 Jolteon 原生 GPU（不是 WebGPU）",
+      "提到 TSL/节点材质或拾取/运行时交互能力"
+    ]
+  },
+  {
+    "id": "dev-6",
+    "split": "dev",
+    "source": "user",
+    "prompt": "扫描团队有一个约 8000 万三角的静态遗址模型，想放 CDN 让用户在 Chrome/Edge 里打开网页自由飞行浏览，要求零后端、只加载看得见的细节、不被整包下载卡死。用哪套方案？从 wrong 的产物到上线要走哪些步骤？资产转换和托管有哪些必须避开的坑？",
+    "files": [],
+    "checks": [
+      "选 webgpu-virtual-mesh（静态超大规模流式）",
+      "网格转 .vmesh2（VMS2）；不能直接用 --input .obj 走带贴图资产（OBJ 入口丢弃 UV/法线）",
+      "用 vgm-builder 离线编译为 .vgm，再 pack:static 打包",
+      "静态托管需支持 HTTP Range 206",
+      "不要提前减面，micro-LOD DAG 由 vgm-builder 从高模构建",
+      "说明仅静态 TRS 实例，不支持骨骼/蒙皮动画"
+    ]
+  },
+  {
+    "id": "dev-7",
+    "split": "dev",
+    "source": "user",
+    "prompt": "我们手上一堆 wrong 系列产物：Sculta 的 CAD 零件 .glb、Hullyeah 调理网格、Rootcause 地形、Clipen 的 .svg、Bonedry 的动画 .glb、Jolteon 的 .exr。哪些能在浏览器里用 WebGPU 交互，哪些不能？各自该走 Three.js WebGPURenderer 还是 webgpu-virtual-mesh？",
+    "files": [],
+    "checks": [
+      "Sculta/Hullyeah/Rootcause 的 .glb 可以，走 Three.js WebGPURenderer（GLTFLoader）",
+      "Bonedry 动画 .glb 可以，Three.js WebGPURenderer + AnimationMixer；不能走 webgpu-virtual-mesh",
+      "Clipen 2D 矢量不是 3D 资产，不能直接 WebGPU 交互（只能做 Sculta 输入或贴图源）",
+      "Jolteon PNG/EXR 只是图片/贴图，不是可交互 3D 几何",
+      "超大静态场景可走 webgpu-virtual-mesh（.vmesh2→vgm-builder），无动画/编辑时使用",
+      "提到 Three.js WebGPURenderer 自动回退 WebGL 2"
+    ]
+  },
+  {
+    "id": "holdout-3",
+    "split": "holdout",
+    "source": "user",
+    "prompt": "只给 three.js WebGPU 页面用：页面已有 Three.js 0.188，模型是 Sculta/Hullyeah 导出的 .glb（单个 200 万三角静态零件，千级实例）。希望每帧按屏幕误差做 GPU 驱动 cluster LOD，保留 three.js 材质。有现成配套库吗？给出名称、安装/接入方式、适用限制和替代方案。",
+    "files": [],
+    "checks": [
+      "推荐 three-virtual-geometry（elad12390）",
+      "提到 npm install three-virtual-geometry three，或用 vg.add(gltf.scene) / npx vg-bake",
+      "说明仅静态网格，不支持蒙皮/morph，实例可移动",
+      "提到替代方案：webgpu-virtual-mesh（.vmesh2 + vgm-builder）或 meshoptimizer / Scthe/nanite-webgpu / solstice",
+      "不把 three-nanite（apekshik）当成 WebGPU 方案（它运行时是 WebGL2）"
+    ]
+  },
+  {
+    "id": "holdout-4",
+    "split": "holdout",
+    "source": "doc",
+    "prompt": "有同事说：既然 Three.js 新版支持 WebGPU，那以后 wrong 系列所有渲染默认都走 WebGPU 就行。这个说法哪里对、哪里不对？如果我们的交付物同时要离线出图（静帧/EXR）和网页实时预览，给出分工方案。",
+    "files": [],
+    "checks": [
+      "Three.js 新版（0.188）WebGPURenderer 支持 WebGPU：three/webgpu，自动回退 WebGL2",
+      "wrong 六引擎本身没有 WebGPU 后端（CPU 无头 Rust），不能全部默认 WebGPU",
+      "离线出图/EXR/降噪/路径追踪仍走 Jolteon 原生 Vulkan/Metal GPU，不是 WebGPU",
+      "网页实时预览走 Three.js WebGPURenderer（.glb）或 webgpu-virtual-mesh（超大静态）",
+      "明确 WebGPU 只在浏览器端，WebGPU 优先仅指网页交互交付"
+    ]
   }
 ]
