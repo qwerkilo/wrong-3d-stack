@@ -55,7 +55,7 @@ wrong-nebula 的 6 个纯 Rust 无头引擎 MCP（`clipen`/`sculta`/`hullyeah`/`
 
 完整产线：`clipen` → `sculta` → `hullyeah` → `bonedry` → `rootcause` → `jolteon`
 
-官方推荐 `unified_jit`（JIT AX plugin，`plugin/hooks/rules.yaml` v1.2+）：唯一全通过配置（4/4 任务、MCP 错误 1、12.96 s/回合）。`planner-only` 1 个 stdio server 覆盖 6 引擎，比 6 个直连引擎 MCP 少约 15 个调用/产线。
+官方推荐 `unified_jit`（JIT AX plugin，`plugin/hooks/rules.yaml` v1.3+）；`planner-only` 用 1 个 stdio server 覆盖 6 引擎。
 
 ## 前置检查：引擎 MCP 是否就位
 
@@ -64,21 +64,28 @@ wrong-nebula 的 6 个纯 Rust 无头引擎 MCP（`clipen`/`sculta`/`hullyeah`/`
 planner 自己按序发现每个引擎的 MCP worker，无需逐一手动配：
 1. 环境变量 `{ENGINE}_MCP_BIN`（绝对路径到文件）
 2. `STACK_REPOS` 下的源码 checkout `target/release/*`（未设则 planner 同级目录）
-3. **PATH**：`sculta-mcp`、`clipen-mcp` 或 `clipen`、`hullyeah-mcp`、`jolteon-mcp`、`bonedry-mcp` 或 `bonedry`、`rootcause-mcp` 或 `rootcause`
+3. **PATH**：`sculta-mcp`/`forma-mcp`、`clipen-mcp`/`clipen`、`hullyeah-mcp`/`hullyeah-3d-mcp`、`jolteon-mcp`、`bonedry-mcp`/`bonedry`、`rootcause-mcp`/`rootcause`（还支持 Node/WASM wrapper 回退）
 
 ## `achieve` 用法要点
 
 planner 只暴露一个工具 `achieve`：
 - `{"catalog":"cards"}` 取全部引擎的 Pipe 语法卡片；`{"catalog":["sculta","jolteon"]}` 取指定引擎的工具 schema
 - 依赖用 `"${goal}"` 内联声明，网关反推 DAG
-- `output` 必须相对路径（绝对路径会被拒，报 `output must be a relative product file`）；相对路径落到 planner 自己的 staging 目录（按 goal 名分目录）
-- clipen 喂 sculta：用 `"script": "${profile:file}"`（注意槽名是 `file`，不是 `sculta`——实测 `:sculta` 会报 `select an output of profile from ['file']`），且 closed shape 必须带 `fill(...)` 才能导出 `.sculta`
+- `output` 必须相对路径（绝对路径会被拒，报 `output must be a relative product file`）；结果落到 planner staging（按 goal 名分目录），完成后的 `products.<goal>` 收据带绝对路径与 sha256，从那里取回/复制交付物
+- **Clipen → Sculta 交接**（`.sculta`/`.forma` 已是 `extrude2d(...) | mat(...)` 脚本，**绝不要 `load()` 当网格**）：
+  1. Clipen 的 `output` 用**命名槽**：`"output": {"sculta":"profile.sculta","svg":"profile.svg"}`；闭合轮廓按官方卡片带 `fill(...)`（无 fill 可能导出为空/开口，需回读确认）
+  2. Sculta 用 `"code": "${profile:sculta}"`（或 `"script"`）直接接收该脚本；**槽名必须与 output 的键一致**
+  - 若 Clipen 的 `output` 是单字符串（默认槽只有 `file`），用 `"${profile:file}"` 或 `"${profile}"`；此时写 `${profile:sculta}` 会报 `select an output of profile from ['file']`。修法是给 output 声明 `sculta` 槽，或统一用 `:file`，二选一且前后一致
+  - `catalog` 卡片是参考；槽名以你声明/返回的 output 键为准；旧版 planner 若不支持命名槽则退回单字符串 + `:file`
+  - SVG 不能直接喂 Sculta（报 `unexpected '<'`）；必须走 `.sculta`/`.forma` 导出脚本
 
 ## 验证
 
 - 引擎就位：`opencode mcp list` 确认用到的几个 server 为 connected
 - 直连 `*_eval` 前先 `*_tx reset`（每引擎有 CoW `*_tx`）：上个会话残留部件/旧渲染会污染本次——实测未 reset 导致渲染被旧 box 遮挡（OCCLUDED 0%）、导出被迫 `part=` 隔离
 - 单引擎快速回路：用 `sculta_eval` / `hullyeah_eval` / `bonedry_eval` / `jolteon_eval` / `rootcause_eval` / `clipen_eval` 跑一个最小场景，`strict=true` 断言通过即健康
-- 成品回读核验：产物用对应引擎的 inspect / 回读确认符合预期（实测：`.glb` 回读 WT=ok、F 数与导出记录一致，零件尺寸/中心与声明吻合）
+- **单引擎交付**：eval 与 export 放在同一引擎会话/同一融合调用里（导出参数随 eval 提交）。若 export 得到空文件、`load` 报 `accessor start past end of BIN chunk`，或 inspect 回到原始 fixture：说明 eval 状态未跨调用保留 → 同会话重跑 eval+export，再回读
+- **成品回读核验**：用对应引擎 inspect / 回读。GLB 硬边会拆分顶点，直接 audit 可能显示 `WT=open`；先 `weld(eps=1e-5) | audit()` 应得 `WT=ok` 且单连通、F 数与导出记录一致，才对尺寸/中心下结论
+- **缺 OIDN3 权重**：Jolteon `denoise="oidn3"` / `"oidn3_temporal"` 需运行时权重（`JOLTEON_OIDN3_WEIGHTS*` 或 `--oidn3-weights`）；权重不在时退回 `fast` 或无降噪，别把 pt 噪声门禁失败当模型错误
 
 各引擎操作顺序、参数约定、坑位细节见 `references/best-practices.md`（细节只下沉一层，正文不回灌）。

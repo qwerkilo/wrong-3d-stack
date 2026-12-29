@@ -22,7 +22,7 @@
 | [wrong-nebula/planner](https://github.com/wrong-nebula/planner) | 跨引擎 Goal Planner（achieve） | README · plugin/hooks/rules.yaml |
 | [wrong.systems/planner](https://wrong.systems/planner) | planner 文档站 | 官网 |
 
-> 组织内还引用 `forma`（几何/CAD 出口，见 hullyeah/jolteon/bonedry/clipen README 的引擎清单）。`forma` 未单独深挖（本技能 3D 栈以 sculta/hullyeah/jolteon/bonedry/rootcause/clipen/planner 为主）；见文末"未取证到"。
+> `forma` 是 Sculta 的旧仓库/旧包名：Clipen/Planner/旧文档里仍可能出现 `forma`、`forma-mcp`、`.forma`，planner 已将 `forma` 映射为 `sculta` 别名；npm 现用 `sculta-3d`（v0.4.7 起，不再用 `forma-3d`）。本技能以 sculta 为准。
 
 ---
 
@@ -204,7 +204,9 @@ plate = rect(162,102, at=(29,29)) | fillet(all,18, shape="g2") | diff(circle(18)
 - **Forma 交接**：`extrude2d(..., holes=[...]) | mat(...)` 直接给 Forma 水密 3D CAD 挤出（`--scene --strict`）再给 Jolteon —— **阶段间零手工编辑**。（clipen README "Live 3-Engine Pipeline" 节）
 
 **常见坑**
-- **Clipen→Sculta 勿再 `load()`**：Clipen 的 `.sculta` 导出**已含** `extrude2d(...)`，直接 `"code":"${profile:sculta}"` 交给 Sculta，**绝不要 `load()`**（planner rules.yaml planner-clipen-to-sculta 提醒）。
+- **Clipen→Sculta 勿再 `load()`**：Clipen 的 `.sculta` 导出**已含** `extrude2d(...)`，直接 `"code":"${profile:sculta}"`（或 `"script"`）交给 Sculta，**绝不要 `load()`**（planner rules.yaml planner-clipen-to-sculta 提醒）。
+- **槽名规则（v0.2.2 起）**：Clipen 的 `output` 写命名槽 `{"sculta":"profile.sculta","svg":"profile.svg"}`，下游才能引用 `${profile:sculta}`；若 `output` 只写单字符串，默认槽只有 `file`，必须用 `${profile}` 或 `${profile:file}`，写 `${profile:sculta}` 会报 `select an output of profile from ['file']`。两者要前后一致。
+- **SVG 不是交接格式**：`.svg` 直接交给 Sculta 会报 `line 1: unexpected '<'`；导出 `.sculta` 或 `.forma` 脚本。
 
 ---
 
@@ -228,6 +230,8 @@ plate = rect(162,102, at=(29,29)) | fillet(all,18, shape="g2") | diff(circle(18)
 - Early-cutoff 多修订 CAS：缓存键指纹规范 spec、引擎二进制、引用的上游 `sha256` 摘要（排除临时路径），上游重建产生相同字节时跳过下游渲染，A→B→A 切换 0ms 命中。
 - 启动：`python3 gateway.py --output /tmp/goal-planner`；`--max-workers`（默认 `min(8,cpu_count)`）、`--pool-size`（0 禁用池）。
 - **mote 集成**：`python3 gateway.py mote-init --dir ~/.mote --variant planner-only|mote-serve|locked-down|hybrid|per-engine-direct`；`locked-down` 只 `tools:["mcp","read"]`，约 1368 固定 token/步。
+- **发现顺序（v0.2.2 / engines.py）**：`{ENGINE}_MCP_BIN` → `STACK_REPOS` 或 planner 上上级目录的 `target/release/*`（同时接受 `sculta/`、`forma/`、`angelo/bin/`）→ PATH（`sculta-mcp`/`forma-mcp`、`clipen-mcp`/`clipen mcp`、`hullyeah-mcp`/`hullyeah-3d-mcp`、`bonedry-mcp`/`bonedry mcp`、`jolteon-mcp`、`rootcause-mcp`/`rootcause mcp`）→ Node/WASM wrapper 回退（`bin/<engine>-mcp.mjs`）。
+- **取回产物**：planner 的 staging 目录在 `products.<goal>` 的返回收据里给出绝对路径 + sha256；把它复制到你的交付目录后再做回读核验。
 
 **JIT AX plugin 配置（planner `plugin/hooks/rules.yaml`，schema_version 1.3.2）**
 - 顶层：`scope:"asset-authoring"`、`cooldown_turns:4`、`max_rules:2`、`max_cards:3`、`domain_anchors`（引擎名 + 3D/CAD/CSG/UV/动画/渲染关键词）。
@@ -265,7 +269,7 @@ plate = rect(162,102, at=(29,29)) | fillet(all,18, shape="g2") | diff(circle(18)
 
 ## 未取证到 / 不确定
 
-- **`forma` 仓库**：未单独深挖（组织内把它作为几何/CAD 出口，见 sculta/hullyeah/jolteon/bonedry/clipen README 引擎清单）。本技能 3D 栈聚焦的 7 引擎已覆盖；若需 Forma 专属 SOP 需另查 `wrong-nebula/forma`。
+- **`forma` 名称**：已并入/改名为 `sculta`（旧仓库 `wrong-nebula/forma` 与 `sculta` 共享 release；`.forma` 文件与 `forma` 引擎别名保留兼容）。不再作为独立引擎维护。
 - **`planner` 具体 `gateway.py` 内部实现**：仅从 README + rules.yaml 取证；`gateway.py` 源码逻辑（Kahn 队列、CAS 键构造细节）未逐行核对。
 - **各引擎 MCP 工具/参数 schema 全量**：未逐字段列出（各引擎 4 工具 `eval/inspect/tx/export`，token 预算见各 README：sculta ~900、jolteon 509、bonedry 981-token core spec、rootcause ~376、clipen ~450）。
 - **版本差异**：planner rules.yaml 在 README 中同时出现 `v1.2`（基准表）与 `schema_version:"1.3.2"`（当前文件）——以仓库当前文件为准，README 基准表保留 v1.2 标签。
