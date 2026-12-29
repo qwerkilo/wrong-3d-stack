@@ -111,6 +111,23 @@ await renderer.loadAsset('my_scene');
 
 渲染特性：硬件 Visibility Buffer、compute 三角剔除 + 乒乓 Hi-Z 遮挡剔除、微簇 DAG 流式页、XeGTAO、软阴影、可选 WGSL `shaderHooks` 定制材质/天空/体积光。交互仅相机漫游/书签/X-Ray 调试视图。
 
+## 配套 / 同类生态（2026-12-29 调研）
+
+**没有**第二个“wrong 式六引擎 MCP + planner”套装围绕 webgpu-virtual-mesh：它只有同仓库工具链（`vgm-builder`、`pack-static`、`compress-textures.py`、`fetch_*.py`、`src/engine`），作者 ericflo 其他仓库与 3D 无关。可配套的第三方项目：
+
+| 项目 | 星/许可/更新 | 定位 | 与 wrong 的配合 |
+|---|---|---|---|
+| `zeux/meshoptimizer` | 9.7k★ / MIT / 活跃 | 网格简化、meshlet、`clusterlod.h`、`gltfpack`、WASM/npm | 通用预处理库；被多个 cluster LOD 项目采用，不是渲染器 |
+| `elad12390/three-virtual-geometry` | 5★ / MIT / 2026-10 | three.js **WebGPU** 虚拟几何库（npm `three-virtual-geometry`，`vg.add(gltf.scene)` 自动转换，`npx vg-bake` 预烘 `.vgeo`，GPU compute 剔除/LOD） | 最接近“GLB 直进 three.js WebGPU”；但 0.1 很新，仅静态网格（无蒙皮/morph，实例可动） |
+| `apekshik/three-nanite` | 94★ / MIT / 2026-11 | 离线 GLB 预处理器（Node，meshoptimizer WASM）+ three.js 运行时 | 输入就是 wrong 的 `.glb`；但运行时是 **WebGL2**（`WEBGL_multi_draw`），不是 WebGPU，作者建议 WebGPU 用 three-virtual-geometry |
+| `SamG-Coder/solstice` | 121★ / MIT / 2026-11 | Rust + WebGPU 完整渲染器：Nanite 风格虚拟几何 + 动态 GI + 程序化天气；`bake --gltf model.glb` → `.solstice` | 可吃 wrong 的 `.glb`；但场景/光照自成系统，不支持透明/动画/蒙皮/第二 UV |
+| `Scthe/nanite-webgpu` | 1.1k★ / MIT / 2026-05 | 浏览器 WebGPU Nanite 参考实现：meshlet LOD、软件光栅、impostor；浏览器内 WASM 预处理（meshoptimizer+METIS），支持 OBJ 或自有格式 | 研究/演示型独立应用，不是 npm 库；适合参考或改源码 |
+| `VictorZakharov/threejs-nanites` | 195★ / MIT / 2026-12 | three.js WebGPU 集群 LOD 技术演示（森林/雕像，软件光栅+impostor+阴影），带 `AGENTS.md` | 演示专用，不是通用库 |
+| `apollo-2006/colossus` | 26★ / MIT / 2026-12 | 从零 C++20 虚拟几何（Vulkan + WebGPU 端口），builder + 流式 + 渲染器 | 新项目，规模小 |
+| `nvpro-samples/nv_cluster_lod_builder` | 322★ / Apache-2.0 / 已归档 | NVIDIA cluster LOD 构建库（仅 builder） | 已停止维护；NVIDIA 推荐改用 meshoptimizer `demo/clusterlod.h` |
+
+选型：Three.js 内接 GLB 并要 WebGPU 虚拟几何 → `three-virtual-geometry`；要独立 WebGPU 渲染器 + 户外场景 → `solstice`；要自研/参考 → `Scthe/nanite-webgpu`、`threejs-nanites`；离线预处理 → `meshoptimizer`。wrong 自身仍负责 CAD/调理/UV/烘焙/地形/绑定，配合 planner。
+
 ## 性能与默认策略
 
 - **通用浏览器交互默认 Three.js `WebGPURenderer`**（含动画、拾取、运行时编辑；自动回退 WebGL 2）。
