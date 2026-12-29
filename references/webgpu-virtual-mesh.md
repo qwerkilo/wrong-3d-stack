@@ -15,6 +15,18 @@
 - `webgpu-virtual-mesh` 是静态实例化场景（TRS 实例 + WGSL `shaderHooks`），**不支持蒙皮/骨骼动画、B-rep、动态 CSG、地形生成**；带动画交付仍走 bonedry/GLB 或 Jolteon 离线渲染。
 - 包是 `private: true` 的 v0.1.0 原型，未发布 npm；按源码 vendoring 引入 `src/engine/index.ts`。
 
+## wrong 产物能不能 WebGPU 交互
+
+| wrong 产物 | 能否 WebGPU 交互 | 路径 / 限制 |
+|---|---|---|
+| Sculta 静态 CAD 模型 | 能 | 高密度网格 + UV（无 UV 先 Hullyeah `uv_pack`/`bake_maps`）→ `.vmesh2` → vgm-builder；交互为相机漫游/缩放/书签/调试视图，不能编辑几何 |
+| Hullyeah 调理网格（UV + AO/ORM） | 能，最合适 | 直接 `.vmesh2` 带 uvs/ao，贴图 diff/nor/arm 走 `VirtualMeshAssetSpec` 的 URL |
+| Rootcause 世界 `.glb` | 能（静态场景） | 转 `.vmesh2` + 输入贴图；多组件植被可加 `--merge-disconnected` |
+| Clipen 2D 矢量 | 否（非 3D 资产） | 只能作为 Sculta 的输入或贴图来源 |
+| Jolteon PNG/EXR 出图 | 仅作图片/贴图 | 不是可交互 3D 几何 |
+| Bonedry 绑定/动画 clip | 否 | webgpu-virtual-mesh 没有 skeleton/skin/animation 支持；需 Three.js WebGPU、Babylon 或游戏引擎播放 GLB，或 Jolteon 逐帧渲染成视频 |
+| 需要运行时编辑（改参数→重建→看结果） | 另一条路 | 浏览器内跑 Sculta/Hullyeah WASM（CPU），Sculta WASM `exportIndexedTriangles` 可拿索引三角缓冲喂自写 WebGPU 渲染器（Three.js WebGPU / 原生 WebGPU）；wrong 栈不自带该渲染器，需自行开发 |
+
 ## 集成管线
 
 ```
