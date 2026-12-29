@@ -4,7 +4,7 @@ description: >-
   wrong-nebula 3D 栈 MCP 的分工与 SOP。触发：3D 实体建模/watertight CAD→sculta；
   扫描或 GenAI 网格调理（重拓扑/UV/烘焙/减面/LOD/凸包碰撞）→hullyeah；骨骼绑定/运动学/程序化动画→bonedry；
   程序化地形/植被/环境→rootcause；光照/渲染出图→jolteon；2D 矢量轮廓/SVG/AI→clipen；
-  多引擎编排/交付物 DAG/产物缓存→planner；浏览器 WebGPU 实时大场景/千万级三角流式展示→webgpu-virtual-mesh（默认优先，见 references）。
+  多引擎编排/交付物 DAG/产物缓存→planner；浏览器 WebGPU 交互→three/webgpu WebGPURenderer（默认，自动回退 WebGL 2），百万–亿级静态流式→webgpu-virtual-mesh（见 references）。
 ---
 
 # wrong-3d-stack：wrong-nebula 3D 栈 MCP 分工与 SOP
@@ -32,7 +32,8 @@ wrong-nebula 的 6 个纯 Rust 无头引擎 MCP（`clipen`/`sculta`/`hullyeah`/`
 | 骨架 / 动作 / 机械机构 | `bonedry` |
 | 地形 / 树 / 植被 / 环境 | `rootcause` |
 | 最终光照 / 渲染 / 预览图（离线出图） | `jolteon`（原生 GPU：`--backend gpu`/`vulkan` 或 macOS Metal） |
-| 浏览器 WebGPU 实时大场景 / 超大规模三角流式展示 | `webgpu-virtual-mesh`（外部集成，默认优先，见下） |
+| 浏览器 WebGPU 交互（模型查看 / 动画 / 拾取 / 运行时编辑） | `three/webgpu` `WebGPURenderer`（默认；自动回退 WebGL 2） |
+| 百万–亿级静态大场景 WebGPU 流式展示 | `webgpu-virtual-mesh`（外部集成，见下） |
 | 多引擎产线 / 产物缓存 | `planner` |
 
 ## SOP：多引擎产线 = `planner` 声明式 DAG（唯一编排网关）
@@ -80,17 +81,15 @@ planner 只暴露一个工具 `achieve`：
   - `catalog` 卡片是参考；槽名以你声明/返回的 output 键为准；旧版 planner 若不支持命名槽则退回单字符串 + `:file`
   - SVG 不能直接喂 Sculta（报 `unexpected '<'`）；必须走 `.sculta`/`.forma` 导出脚本
 
-## WebGPU 优先交付（webgpu-virtual-mesh）
+## WebGPU 优先交付
 
-**交付目标是浏览器内实时/可交互大场景时，WebGPU 路径默认优先；离线出图/静帧/EXR 仍走 Jolteon（原生 Vulkan/Metal GPU，不是 WebGPU）。** wrong 六引擎本身无 WebGPU 后端，不能替代。
+**浏览器内交互默认走 Three.js `WebGPURenderer`（`three@0.188.0`，`import * as THREE from 'three/webgpu'`）：自动回退 WebGL 2，支持 TSL、compute shader、`GLTFLoader` + `AnimationMixer` 骨骼动画、拾取与运行时编辑。** 离线出图/静帧/EXR 仍走 Jolteon（原生 Vulkan/Metal GPU，不是 WebGPU）。wrong 六引擎本身无 WebGPU 后端，不能替代。
 
-- 管线：`sculta`/`hullyeah`/`rootcause` 产出高密度带 UV 网格 → 转 `.vmesh2`（VMS2：positions/normals/uvs/ao/indices）→ `vgm-builder --vmesh2 out/x.vmesh2 --out out/x.vgm`（产物放仓库的 `assets/` 目录）→ `npm run pack:static` → 静态托管（需 HTTP Range 206）→ 浏览器 `VirtualMeshRenderer`。
-- **不要给带贴图资产走 OBJ**：`vgm-builder --input x.obj` 丢弃 UV/法线（`hasUvs=false`），只能出灰模；贴图必须走 `.vmesh2`。
-- **不要提前减面**：micro-LOD DAG 由 vgm-builder 从高模构建；Hullyeah 只做清理/修复/UV/AO 烘焙，保留 LOD0 密度。
-- 限制：静态 TRS 实例 + WGSL `shaderHooks`，不支持骨骼动画/蒙皮/动态 CSG/地形生成；带动画交付走 bonedry/GLB 或 Jolteon。
-- planner 不认识它：上游可用 `planner.achieve`，转换/编译/打包作为后续 shell 步骤在 planner 外执行。
-- 回退：无 WebGPU 浏览器或不支持 Range 的托管 → Jolteon 预渲染图/视频，或导出 GLB 给普通 WebGL 查看器；中小网格（<10 万三角）普通 Three.js 已够用。
-- 完整格式、脚本与场景定义见 `references/webgpu-virtual-mesh.md`。
+- 通用路线：wrong 出的 `.glb`（Sculta/Hullyeah/Rootcause/Bonedry）→ `GLTFLoader` → `WebGPURenderer` + `AnimationMixer`；要贴图先 Hullyeah `uv_pack`/`bake_maps`。
+- 运行时编辑：浏览器内跑 Sculta/Hullyeah WASM（CPU），Sculta WASM `exportIndexedTriangles` 输出索引三角缓冲 → `BufferGeometry` → `WebGPURenderer`。
+- 仅当**百万–亿级静态场景**（不要动画/编辑）时改用 `webgpu-virtual-mesh`：高密度带 UV 网格 → `.vmesh2`（VMS2）→ `vgm-builder` → `pack:static` → 静态 HTTP Range 206 托管 → `VirtualMeshRenderer`；`--input x.obj` 会丢 UV/法线（带贴图必须 `.vmesh2`），不要提前减面（micro-LOD DAG 由它从高模构建），仅静态 TRS 实例 + WGSL `shaderHooks`，无动画/动态 CSG。
+- planner 不认识渲染端：上游可用 `planner.achieve`，`.vmesh2` 转换/编译/打包在 planner 外执行。
+- 完整格式、脚本与场景定义见 `references/webgpu-interactive.md`。
 
 ## 版本要点（2026-12 官方最新）
 
@@ -108,4 +107,4 @@ planner 只暴露一个工具 `achieve`：
 - **成品回读核验**：用对应引擎 inspect / 回读。GLB 硬边会拆分顶点，直接 audit 可能显示 `WT=open`；先 `weld(eps=1e-5) | audit()` 应得 `WT=ok` 且单连通、F 数与导出记录一致，才对尺寸/中心下结论
 - **缺 OIDN3 权重**：Jolteon `denoise="oidn3"` / `"oidn3_temporal"` 需运行时权重（`JOLTEON_OIDN3_WEIGHTS*` 或 `--oidn3-weights`）；权重不在时退回 `fast` 或无降噪，别把 pt 噪声门禁失败当模型错误
 
-各引擎操作顺序、参数约定、坑位细节见 `references/best-practices.md`（文件约 27 KB，读取被截断时分段读）；WebGPU 集成细节见 `references/webgpu-virtual-mesh.md`（细节只下沉一层，正文不回灌）。
+各引擎操作顺序、参数约定、坑位细节见 `references/best-practices.md`（文件约 27 KB，读取被截断时分段读）；WebGPU 集成细节见 `references/webgpu-interactive.md`（细节只下沉一层，正文不回灌）。

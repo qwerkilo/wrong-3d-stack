@@ -30,7 +30,8 @@ wrong-nebula 3D 栈 MCP 的 **分工与 SOP** 技能（Agent Skill）。
 | 骨架 / 动作 / 机械机构 | `bonedry` |
 | 地形 / 树 / 植被 / 环境 | `rootcause` |
 | 最终光照 / 渲染 / 预览图（离线出图） | `jolteon`（原生 GPU：Vulkan/Metal） |
-| 浏览器 WebGPU 实时大场景 / 超大规模三角流式展示 | `webgpu-virtual-mesh`（外部集成，默认优先） |
+| 浏览器 WebGPU 交互（模型 / 动画 / 拾取 / 运行时编辑） | `three/webgpu` `WebGPURenderer`（默认，自动回退 WebGL 2） |
+| 百万–亿级静态大场景 WebGPU 流式展示 | `webgpu-virtual-mesh`（外部集成） |
 | 多引擎产线 / 产物缓存 | `planner` |
 
 ## 核心 SOP
@@ -41,7 +42,7 @@ wrong-nebula 3D 栈 MCP 的 **分工与 SOP** 技能（Agent Skill）。
 - 开工前用 `opencode mcp list` 确认所需引擎 MCP 为 connected。
 - 直连 `*_eval` 前先 `*_tx reset`，避免上个会话残留状态污染。
 - `clipen` 喂 `sculta`：优先给 Clipen 的 `output` 声明命名槽 `{"sculta":"profile.sculta"}`，Sculta 用 `"code": "${profile:sculta}"` 直接接收；单字符串 output 时默认槽只有 `file`，用 `${profile:file}`。绝不 `load()` 脚本，`.svg` 不能直接喂 Sculta；闭合轮廓带 `fill(...)` 并回读确认。
-- **WebGPU 优先**：浏览器实时/可交互大场景默认走 `webgpu-virtual-mesh`（高密度带 UV 网格 → `.vmesh2` → `vgm-builder` → 静态 Range 托管）；离线出图仍走 Jolteon 原生 GPU。详见 `references/webgpu-virtual-mesh.md`。
+- **WebGPU 优先**：浏览器交互默认走 Three.js `WebGPURenderer`（`three/webgpu`，自动回退 WebGL 2，支持 GLB 动画/拾取/运行时编辑）；仅百万–亿级静态场景用 `webgpu-virtual-mesh`（`.vmesh2` → `vgm-builder` → 静态 Range 托管）；离线出图仍走 Jolteon 原生 GPU。详见 `references/webgpu-interactive.md`。
 
 ## 仓库内容
 
@@ -49,7 +50,7 @@ wrong-nebula 3D 栈 MCP 的 **分工与 SOP** 技能（Agent Skill）。
 SKILL.md                     技能主文件（Agent Skill 入口）
 README.md                    本文件
 references/best-practices.md 各引擎操作顺序、参数约定、坑位细节
-references/webgpu-virtual-mesh.md WebGPU 交互式交付集成指南
+references/webgpu-interactive.md WebGPU 交互式交付集成指南（Three.js + webgpu-virtual-mesh）
 test-prompts.json            技能问答测试用例（dev / holdout）
 trigger-tests.json           触发/不触发测试集
 ```
